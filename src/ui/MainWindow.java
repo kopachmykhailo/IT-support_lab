@@ -22,7 +22,7 @@ public class MainWindow extends JFrame {
 
     public MainWindow() {
         setTitle("Login Risk Analyzer");
-        setSize(420, 300);
+        setSize(450, 300);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
@@ -43,7 +43,7 @@ public class MainWindow extends JFrame {
         panel.add(createLabel("Hour (0-23):", fg));
         panel.add(styleField(hourField, inputBg, fg));
 
-        panel.add(createLabel("IP:", fg));
+        panel.add(createLabel("IP (наприклад, 0.0.0.0):", fg));
         panel.add(styleField(ipField, inputBg, fg));
 
         // Button
@@ -83,44 +83,75 @@ public class MainWindow extends JFrame {
     }
 
     private void handleCheck() {
-        try {
-            String user = userField.getText();
-            int hour = Integer.parseInt(hourField.getText());
-            String ip = ipField.getText();
+        String user = userField.getText().trim();
+        String ip = ipField.getText().trim();
+        String hourText = hourField.getText().trim();
 
-            if (hour < 0 || hour > 23) {
-                JOptionPane.showMessageDialog(this, "Invalid hour!");
-                return;
-            }
-
-            LoginRecord record = new LoginRecord(user, hour, ip);
-            String risk = analyzer.analyze(record);
-
-            resultLabel.setText("Result: " + risk);
-
-            if (risk.equals("HIGH RISK")) {
-                resultLabel.setForeground(Color.RED);
-            } else if (risk.equals("MEDIUM RISK")) {
-                resultLabel.setForeground(Color.ORANGE);
-            } else {
-                resultLabel.setForeground(Color.GREEN);
-            }
-
-            analyzer.addRecord(record);
-            save(record);
-            log("Checked: " + risk);
-
-        } catch (Exception e) {
+        // Перевірка пустих полів
+        if (user.isEmpty() || ip.isEmpty() || hourText.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Input error!");
-            log("Input error");
+            log("Input error: пусті поля");
+            return;
         }
+
+        // Перевірка години
+        int hour;
+        try {
+            hour = Integer.parseInt(hourText);
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Input error: некоректна година!");
+            log("Input error: некоректна година");
+            return;
+        }
+        if (hour < 0 || hour > 23) {
+            JOptionPane.showMessageDialog(this, "Invalid hour!");
+            log("Input error: година поза діапазоном 0-23");
+            return;
+        }
+
+        // Перевірка IP
+        if (!isValidIP(ip)) {
+            JOptionPane.showMessageDialog(this, "Input error: некоректний IP!");
+            log("Input error: некоректний IP");
+            return;
+        }
+
+        // ✅ Лише після успішної перевірки створюємо запис
+        LoginRecord record = new LoginRecord(user, hour, ip);
+        String risk = analyzer.analyze(record);
+        analyzer.addRecord(record);
+        save(record);
+        log("Checked: " + risk);
+
+        resultLabel.setText("Result: " + risk);
+        if (risk.equals("HIGH RISK")) {
+            resultLabel.setForeground(Color.RED);
+        } else if (risk.equals("MEDIUM RISK")) {
+            resultLabel.setForeground(Color.ORANGE);
+        } else {
+            resultLabel.setForeground(Color.GREEN);
+        }
+    }
+
+    private boolean isValidIP(String ip) {
+        String[] parts = ip.split("\\.");
+        if (parts.length != 4) return false;
+        try {
+            for (String part : parts) {
+                int num = Integer.parseInt(part);
+                if (num < 0 || num > 255) return false;
+            }
+        } catch (NumberFormatException e) {
+            return false;
+        }
+        return true;
     }
 
     private void save(LoginRecord r) {
         try (FileWriter fw = new FileWriter(Config.get("defaultDataPath"), true)) {
-            fw.write(r.user + "," + r.hour + "," + r.ip + "\\n");
+            fw.write(r.user + "," + r.hour + "," + r.ip + "\n");
         } catch (IOException e) {
-            log("Save error");
+            log("Save error: " + e.getMessage());
         }
     }
 
@@ -134,13 +165,13 @@ public class MainWindow extends JFrame {
                 analyzer.addRecord(new LoginRecord(p[0], Integer.parseInt(p[1]), p[2]));
             }
         } catch (Exception e) {
-            log("Load error");
+            log("Load error: " + e.getMessage());
         }
     }
 
     private void log(String text) {
         try (FileWriter fw = new FileWriter(Config.get("logPath"), true)) {
-            fw.write(LocalDateTime.now() + " - " + text + "\\n");
+            fw.write(LocalDateTime.now() + " - " + text + "\n");
         } catch (IOException ignored) {}
     }
 }
