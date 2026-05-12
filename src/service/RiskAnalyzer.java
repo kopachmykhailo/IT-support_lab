@@ -28,4 +28,8 @@ public class RiskAnalyzer {
         else if (score == 2) return "MEDIUM RISK";
         else return "HIGH RISK";
     }
+
+    public List<LoginRecord> getHistory() {
+        return history;
+    }
 }
